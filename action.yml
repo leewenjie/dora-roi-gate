@@ -1,0 +1,66 @@
+name: "Hillmere EU DORA RoI Zero-Egress Gate"
+description: "Zero-egress EU DORA Register of Information (ITS 2024/2956) 15-template xBRL-CSV validator, offline GLEIF LEI enricher, and NCA ZIP packager."
+author: "Hillmere Private Limited"
+branding:
+  icon: "check-circle"
+  color: "blue"
+inputs:
+  input-dir:
+    description: "Directory containing ESA DORA RoI CSV templates (b_01.01.csv .. b_99.01.csv)."
+    required: true
+  reference-date:
+    description: "Reporting reference date (YYYY-MM-DD, default 2026-12-31)."
+    required: false
+    default: "2026-12-31"
+  lei-index-path:
+    description: "Optional local path to offline GLEIF LEI JSON or SQLite index."
+    required: false
+    default: ""
+  package-zip:
+    description: "Emit NCA-ready xBRL-CSV report package ZIP when compliant."
+    required: false
+    default: "true"
+  base-currency:
+    description: "ISO-4217 base currency for xBRL-CSV parameters.csv."
+    required: false
+    default: "EUR"
+  output-dir:
+    description: "Output directory for audit dossier, enriched CSVs, and xBRL-CSV ZIP."
+    required: false
+    default: "dora-roi-out"
+outputs:
+  compliant:
+    description: "true when zero ESA blocking errors exist"
+    value: ${{ steps.dora.outputs.compliant }}
+  readiness-score:
+    description: "DORA RoI submission readiness score (0-100)"
+    value: ${{ steps.dora.outputs.readiness_score }}
+  blocking-errors:
+    description: "Count of ESA blocking errors"
+    value: ${{ steps.dora.outputs.blocking_errors }}
+  package-zip:
+    description: "Path to NCA-ready xBRL-CSV ZIP package"
+    value: ${{ steps.dora.outputs.package_zip }}
+  dossier-md:
+    description: "Path to Markdown audit dossier"
+    value: ${{ steps.dora.outputs.dossier_md }}
+runs:
+  using: "composite"
+  steps:
+    - name: Run Zero-Egress EU DORA RoI Gate
+      id: dora
+      shell: bash
+      run: |
+        EXTRA_ARGS=""
+        if [ -n "${{ inputs.lei-index-path }}" ]; then
+          EXTRA_ARGS="$EXTRA_ARGS --lei-index ${{ inputs.lei-index-path }}"
+        fi
+        if [ "${{ inputs.package-zip }}" = "true" ]; then
+          EXTRA_ARGS="$EXTRA_ARGS --package-zip"
+        fi
+        PYTHONPATH="${{ github.action_path }}" python3 -m dora_gate.cli \
+          --input-dir "${{ inputs.input-dir }}" \
+          --reference-date "${{ inputs.reference-date }}" \
+          --base-currency "${{ inputs.base-currency }}" \
+          --output-dir "${{ inputs.output-dir }}" \
+          $EXTRA_ARGS
